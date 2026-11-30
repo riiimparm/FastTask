@@ -19,15 +19,16 @@ import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { CloseConfirmModal } from "./components/CloseConfirmModal";
+import { OnlyFilter } from "./components/OnlyFilter";
 import { checkForUpdate, installUpdate, UpdateInfo } from "./utils/updater";
 import { isMustTask, todayIso } from "./utils/project";
+import { matchesListFilter } from "./utils/listFilter";
 import { DailyResultModal } from "./components/DailyResultModal";
 import { computeDailyResult } from "./utils/result";
 
 function AppInner() {
   const init = useStore((s) => s.init);
   const loaded = useStore((s) => s.loaded);
-  const grouping = useStore((s) => s.settings.groupingEnabled);
   const tagsEnabled = useStore((s) => s.settings.tagsEnabled ?? false);
   const tags = useStore((s) => s.tags);
   const lang = useStore((s) => s.settings.language);
@@ -73,6 +74,8 @@ function AppInner() {
     searchMode,
     searchQuery,
     setSearchMode,
+    listFilter,
+    setListFilter,
   } = useUiContext();
 
   const [timerActive, setTimerActive] = useState(false);
@@ -185,8 +188,10 @@ function AppInner() {
         return searchKeywords.every((kw) => text.includes(kw) || tagText.includes(kw));
       });
     }
-    if (!grouping) return dfs;
-    // グルーピング ON 時は ProjectSection の表示順に合わせる
+    if (listFilter !== "none") {
+      dfs = dfs.filter((task) => matchesListFilter(task, listFilter));
+    }
+    // 見出し順は常にプロジェクト単位
     const NONE_KEY = "__none__";
     const sectionsMap = new Map<string, typeof dfs>();
     const sectionOrder: string[] = [];
@@ -196,7 +201,7 @@ function AppInner() {
       sectionsMap.get(key)!.push(t);
     }
     return sectionOrder.flatMap((k) => sectionsMap.get(k)!);
-  }, [tasks, grouping, searchKeywords, tagsEnabled, tags]);
+  }, [tasks, searchKeywords, tagsEnabled, tags, listFilter]);
 
   useEffect(() => {
     init();
@@ -551,9 +556,9 @@ function AppInner() {
           setTaskParent(selectedTaskId, newParentId, dfsIds);
         } else {
           // Tab: 小タスク化
-          const flatList = grouping
-            ? todoTasks.filter((t) => (t.projectName ?? null) === (selected.projectName ?? null))
-            : todoTasks;
+          const flatList = todoTasks.filter(
+            (t) => (t.projectName ?? null) === (selected.projectName ?? null),
+          );
           const idx = flatList.findIndex((t) => t.id === selectedTaskId);
           if (idx <= 0) { triggerVibration(selectedTaskId); return; }
           const above = flatList[idx - 1];
@@ -774,19 +779,9 @@ function AppInner() {
       <div className="flex-1 flex min-h-0">
       <div className="w-[480px] shrink-0 flex flex-col min-h-0">
       <TaskInput />
-      <div className="px-3 py-2 flex items-center justify-between text-[11px] text-subink">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => updateSettings({ groupingEnabled: !grouping })}
-            className="flex items-center gap-1.5 cursor-pointer select-none"
-          >
-            <span className={`w-3.5 h-3.5 rounded-[2px] border transition-all flex-shrink-0 ${
-              grouping
-                ? "bg-[#1C1C1E] border-[#1C1C1E] dark:bg-[#E0E0E0] dark:border-[#E0E0E0]"
-                : "border-black/30 dark:border-white/30"
-            }`} />
-            {t(lang, "grouping")}
-          </button>
+      <div className="px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-[11px] text-subink">
+        <div className="flex items-center gap-3 flex-wrap">
+          <OnlyFilter value={listFilter} onChange={setListFilter} />
           {tagsEnabled && tags.length > 0 && (
             <button
               onClick={() => {
@@ -852,6 +847,7 @@ function AppInner() {
         <TaskList
           tagFilter={tagFilterEnabled && tagFilterIds.size > 0 ? tagFilterIds : undefined}
           searchKeywords={searchKeywords}
+          listFilter={listFilter}
         />
         {!focusedTaskId && <CompletedSection />}
       </main>
