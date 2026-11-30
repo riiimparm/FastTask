@@ -1,4 +1,5 @@
 import { createContext, useContext, useRef, useState } from "react";
+import type { ListFilter } from "../utils/listFilter";
 
 export type FocusPhase = "idle" | "setup" | "running";
 
@@ -11,8 +12,7 @@ interface UiContextValue {
   focusMinutes: number;
   searchMode: boolean;
   searchQuery: string;
-  mustOnly: boolean;
-  pendingOnly: boolean;
+  listFilter: ListFilter;
   setSelectedTaskId: (id: string | null) => void;
   setFocusedTaskId: (id: string | null) => void;
   setIsReorderMode: (v: boolean) => void;
@@ -22,8 +22,7 @@ interface UiContextValue {
   setFocusMinutes: React.Dispatch<React.SetStateAction<number>>;
   setSearchMode: (v: boolean) => void;
   setSearchQuery: (q: string) => void;
-  setMustOnly: (v: boolean) => void;
-  setPendingOnly: (v: boolean) => void;
+  setListFilter: (next: ListFilter) => void;
   mainInputRef: React.RefObject<HTMLInputElement | null>;
   vibratingTaskId: string | null;
   triggerVibration: (id: string) => void;
@@ -42,8 +41,7 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
   const [focusMinutes, setFocusMinutes] = useState(25);
   const [searchMode, setSearchMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [mustOnly, setMustOnly] = useState(false);
-  const [pendingOnly, setPendingOnly] = useState(false);
+  const [listFilter, setListFilter] = useState<ListFilter>("none");
   const mainInputRef = useRef<HTMLInputElement | null>(null);
   const [vibratingTaskId, setVibratingTaskId] = useState<string | null>(null);
   const vibrateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -88,8 +86,7 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
         focusMinutes,
         searchMode,
         searchQuery,
-        mustOnly,
-        pendingOnly,
+        listFilter,
         setSelectedTaskId,
         setFocusedTaskId,
         setIsReorderMode,
@@ -99,8 +96,7 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
         setFocusMinutes,
         setSearchMode,
         setSearchQuery,
-        setMustOnly,
-        setPendingOnly,
+        setListFilter,
         mainInputRef,
         vibratingTaskId,
         triggerVibration,

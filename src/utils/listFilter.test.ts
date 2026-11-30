@@ -1,38 +1,48 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchesListFlags } from "./listFilter.ts";
+import { LIST_FILTERS, matchesListFilter, nextListFilter, type ListFilter } from "./listFilter.ts";
 import { todayIso } from "./project.ts";
 
 const today = todayIso();
 
-test("絞り込みがオフならどのタスクも残す", () => {
-  const plain = { status: "todo" };
-  assert.equal(matchesListFlags(plain, {}), true);
-  assert.equal(matchesListFlags(plain, { mustOnly: false, pendingOnly: false }), true);
+test("only ダイヤルは none → must → pending → expired → none", () => {
+  let current: ListFilter = "none";
+  const seen: ListFilter[] = [];
+  for (let i = 0; i < LIST_FILTERS.length; i++) {
+    current = nextListFilter(current);
+    seen.push(current);
+  }
+  assert.deepEqual(seen, ["must", "pending", "expired", "none"]);
+  assert.equal(nextListFilter("expired"), "none");
 });
 
-test("MUST絞り込みは isMinimum と今日が期限の未完了だけ", () => {
-  assert.equal(matchesListFlags({ status: "todo", isMinimum: true }, { mustOnly: true }), true);
-  assert.equal(matchesListFlags({ status: "todo", dueDate: today }, { mustOnly: true }), true);
-  assert.equal(matchesListFlags({ status: "todo" }, { mustOnly: true }), false);
-  assert.equal(matchesListFlags({ status: "todo", isPending: true }, { mustOnly: true }), false);
-  assert.equal(matchesListFlags({ status: "todo", dueDate: "2000-01-01" }, { mustOnly: true }), false);
-  // 完了済みの isMinimum は MUST。期限が今日でも完了なら、フラグが無い限り MUST ではない
-  assert.equal(matchesListFlags({ status: "done", isMinimum: true }, { mustOnly: true }), true);
-  assert.equal(matchesListFlags({ status: "done", dueDate: today }, { mustOnly: true }), false);
+test("none はどのタスクも残す", () => {
+  assert.equal(matchesListFilter({ status: "todo" }, "none", today), true);
+  assert.equal(matchesListFilter({ status: "todo", dueDate: "2000-01-01" }, "none", today), true);
 });
 
-test("PENDING絞り込みは isPending だけ", () => {
-  assert.equal(matchesListFlags({ status: "todo", isPending: true }, { pendingOnly: true }), true);
-  assert.equal(matchesListFlags({ status: "todo", isPending: false }, { pendingOnly: true }), false);
-  assert.equal(matchesListFlags({ status: "todo" }, { pendingOnly: true }), false);
-  assert.equal(matchesListFlags({ status: "done", isPending: true }, { pendingOnly: true }), true);
+test("must は isMinimum と今日が期限の未完了だけ", () => {
+  assert.equal(matchesListFilter({ status: "todo", isMinimum: true }, "must", today), true);
+  assert.equal(matchesListFilter({ status: "todo", dueDate: today }, "must", today), true);
+  assert.equal(matchesListFilter({ status: "todo" }, "must", today), false);
+  assert.equal(matchesListFilter({ status: "todo", isPending: true }, "must", today), false);
+  assert.equal(matchesListFilter({ status: "todo", dueDate: "2000-01-01" }, "must", today), false);
+  assert.equal(matchesListFilter({ status: "done", isMinimum: true }, "must", today), true);
+  assert.equal(matchesListFilter({ status: "done", dueDate: today }, "must", today), false);
 });
 
-test("MUST と PENDING を同時にオンにすると両方を満たすものだけ", () => {
-  const both = { mustOnly: true, pendingOnly: true };
-  assert.equal(matchesListFlags({ status: "todo", isMinimum: true, isPending: true }, both), true);
-  assert.equal(matchesListFlags({ status: "todo", dueDate: today, isPending: true }, both), true);
-  assert.equal(matchesListFlags({ status: "todo", isMinimum: true }, both), false);
-  assert.equal(matchesListFlags({ status: "todo", isPending: true }, both), false);
+test("pending は isPending だけ", () => {
+  assert.equal(matchesListFilter({ status: "todo", isPending: true }, "pending", today), true);
+  assert.equal(matchesListFilter({ status: "todo", isPending: false }, "pending", today), false);
+  assert.equal(matchesListFilter({ status: "todo" }, "pending", today), false);
+  assert.equal(matchesListFilter({ status: "done", isPending: true }, "pending", today), true);
+});
+
+test("expired は期限が今日より前の未完了だけ", () => {
+  assert.equal(matchesListFilter({ status: "todo", dueDate: "2000-01-01" }, "expired", today), true);
+  assert.equal(matchesListFilter({ status: "todo", dueDate: today }, "expired", today), false);
+  assert.equal(matchesListFilter({ status: "todo", dueDate: "2999-01-01" }, "expired", today), false);
+  assert.equal(matchesListFilter({ status: "todo" }, "expired", today), false);
+  assert.equal(matchesListFilter({ status: "todo", isMinimum: true }, "expired", today), false);
+  assert.equal(matchesListFilter({ status: "done", dueDate: "2000-01-01" }, "expired", today), false);
 });

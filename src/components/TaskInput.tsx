@@ -3,7 +3,7 @@ import { useStore } from "../store";
 import { playKeystroke } from "../utils/sound";
 import { useUiContext } from "../context/UiContext";
 import { parseProjectFromInput } from "../utils/project";
-import { matchesListFlags } from "../utils/listFilter";
+import { matchesListFilter } from "../utils/listFilter";
 import { parseDateFromText, formatDateShort, dateToIso, isWithinDueWindow } from "../utils/parseDate";
 import { buildDfsOrder } from "../utils/taskTree";
 import { t } from "../i18n";
@@ -34,8 +34,7 @@ export function TaskInput() {
     searchQuery,
     setSearchMode,
     setSearchQuery,
-    mustOnly,
-    pendingOnly,
+    listFilter,
   } = useUiContext();
 
   // mainInputRefとinputRefを同期
@@ -208,7 +207,7 @@ export function TaskInput() {
         ? searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
         : [];
       const first = dfsOrdered.find((task) => {
-        if (!matchesListFlags(task, { mustOnly, pendingOnly })) return false;
+        if (!matchesListFilter(task, listFilter)) return false;
         if (keywords.length === 0) return true;
         const body = task.projectName && task.title.startsWith(`:${task.projectName} `)
           ? task.title.slice(task.projectName.length + 2)

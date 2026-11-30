@@ -20,7 +20,7 @@ import { Tag, Task } from "../types";
 import { TaskItem } from "./TaskItem";
 import { t } from "../i18n";
 import { buildDfsOrder, getDescendants } from "../utils/taskTree";
-import { matchesListFlags } from "../utils/listFilter";
+import { ListFilter, matchesListFilter } from "../utils/listFilter";
 
 const NONE_KEY = "__none__";
 
@@ -105,8 +105,7 @@ function ProjectSection({ projectKey, projectName, tasks, collapsed, onToggle }:
 interface TaskListProps {
   tagFilter?: Set<string>;
   searchKeywords?: string[];
-  mustOnly?: boolean;
-  pendingOnly?: boolean;
+  listFilter?: ListFilter;
 }
 
 function matchesKeywords(
@@ -127,7 +126,7 @@ function matchesKeywords(
   return keywords.every((kw) => text.includes(kw) || tagText.includes(kw));
 }
 
-export function TaskList({ tagFilter, searchKeywords = [], mustOnly = false, pendingOnly = false }: TaskListProps) {
+export function TaskList({ tagFilter, searchKeywords = [], listFilter = "none" }: TaskListProps) {
   const tasks = useStore((s) => s.tasks);
   const tags = useStore((s) => s.tags);
   const tagsEnabled = useStore((s) => s.settings.tagsEnabled ?? false);
@@ -141,7 +140,7 @@ export function TaskList({ tagFilter, searchKeywords = [], mustOnly = false, pen
     [tasks],
   );
 
-  // フォーカスモード・タグ・検索・MUST/PENDING 絞り込みを適用
+  // フォーカスモード・タグ・検索・only 絞り込みを適用
   const displayTasks = useMemo(() => {
     let base = todoTasks;
     if (focusedTaskId) {
@@ -154,11 +153,11 @@ export function TaskList({ tagFilter, searchKeywords = [], mustOnly = false, pen
     if (searchKeywords.length > 0) {
       base = base.filter((t) => matchesKeywords(t, searchKeywords, tags, tagsEnabled));
     }
-    if (mustOnly || pendingOnly) {
-      base = base.filter((t) => matchesListFlags(t, { mustOnly, pendingOnly }));
+    if (listFilter !== "none") {
+      base = base.filter((t) => matchesListFilter(t, listFilter));
     }
     return base;
-  }, [todoTasks, focusedTaskId, tasks, tagFilter, searchKeywords, tags, tagsEnabled, mustOnly, pendingOnly]);
+  }, [todoTasks, focusedTaskId, tasks, tagFilter, searchKeywords, tags, tagsEnabled, listFilter]);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
