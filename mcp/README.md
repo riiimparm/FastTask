@@ -79,10 +79,14 @@ BASE=http://127.0.0.1:$(sed -n 's/.*"port": *\([0-9]*\).*/\1/p' ~/Library/Applic
 TOKEN=$(sed -n 's/.*"token": *"\([^"]*\)".*/\1/p' ~/Library/Application\ Support/com.fasttask.desktop/api.json)
 
 curl "$BASE/tasks?status=todo" -H "Authorization: Bearer $TOKEN"
+curl "$BASE/tasks?status=todo&must=true" -H "Authorization: Bearer $TOKEN"
+curl "$BASE/tasks?status=todo&pending=true" -H "Authorization: Bearer $TOKEN"
 curl -X POST "$BASE/tasks" -H "Authorization: Bearer $TOKEN" -d '{"title":"資料を書く","dueDate":"2026-11-10"}'
 curl -X PATCH "$BASE/tasks/<id>" -H "Authorization: Bearer $TOKEN" -d '{"status":"done"}'
 curl -X DELETE "$BASE/tasks/<id>" -H "Authorization: Bearer $TOKEN"
 ```
+
+`must=true` は画面の MUST絞込と同じです。`isMinimum`（ショートカット `m`）か、今日が期限の未完了です。`pending=true` は画面の PENDING絞込と同じで、確認待ち（`isPending`、ショートカット `p`）です。どちらも `false` でその反対になります。
 
 ## 動作確認
 
