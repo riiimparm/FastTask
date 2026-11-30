@@ -151,6 +151,69 @@ fn search_filters_tags_due_and_must() {
     assert_eq!(due["count"], 1);
 }
 
+fn titles(value: &Value) -> Vec<&str> {
+    value["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|task| task["title"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn must_and_pending_filters_match_the_screen() {
+    let dir = Dir::new();
+    let today = fasttask_core::local_today();
+    call(&dir, "POST", "/tasks", r#"{"title":"最低限","isMinimum":true}"#);
+    call(
+        &dir,
+        "POST",
+        "/tasks",
+        &format!(r#"{{"title":"今日期限","dueDate":"{today}"}}"#),
+    );
+    call(&dir, "POST", "/tasks", r#"{"title":"確認待ち","isPending":true}"#);
+    call(&dir, "POST", "/tasks", r#"{"title":"普通"}"#);
+    call(
+        &dir,
+        "POST",
+        "/tasks",
+        r#"{"title":"両方","isMinimum":true,"isPending":true}"#,
+    );
+    let done = call(&dir, "POST", "/tasks", r#"{"title":"完了した最低限","isMinimum":true}"#).1;
+    let done_id = done["id"].as_str().unwrap();
+    let (status, _) = call(
+        &dir,
+        "PATCH",
+        &format!("/tasks/{done_id}"),
+        r#"{"status":"done"}"#,
+    );
+    assert_eq!(status, 200);
+
+    let (status, must) = call(&dir, "GET", "/tasks?status=todo&must=true", "");
+    assert_eq!(status, 200);
+    assert_eq!(titles(&must), vec!["最低限", "今日期限", "両方"]);
+
+    let (status, not_must) = call(&dir, "GET", "/tasks?status=todo&must=false", "");
+    assert_eq!(status, 200);
+    assert_eq!(titles(&not_must), vec!["確認待ち", "普通"]);
+
+    let (status, pending) = call(&dir, "GET", "/tasks?status=todo&pending=true", "");
+    assert_eq!(status, 200);
+    assert_eq!(titles(&pending), vec!["確認待ち", "両方"]);
+
+    let (status, both) = call(&dir, "GET", "/tasks?status=todo&must=true&pending=true", "");
+    assert_eq!(status, 200);
+    assert_eq!(titles(&both), vec!["両方"]);
+
+    // 完了した isMinimum は MUST。画面の未完了一覧には出ないが、status を付けないと一覧に残る
+    let (status, any_must) = call(&dir, "GET", "/tasks?must=true", "");
+    assert_eq!(status, 200);
+    assert!(titles(&any_must).contains(&"完了した最低限"));
+
+    assert_eq!(call(&dir, "GET", "/tasks?must=maybe", "").0, 400);
+    assert_eq!(call(&dir, "GET", "/tasks?pending=maybe", "").0, 400);
+}
+
 #[test]
 fn nests_within_project_and_refuses_cycles_and_depth() {
     let dir = Dir::new();
