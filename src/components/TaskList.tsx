@@ -131,9 +131,7 @@ export function TaskList({ tagFilter, searchKeywords = [], mustOnly = false, pen
   const tasks = useStore((s) => s.tasks);
   const tags = useStore((s) => s.tags);
   const tagsEnabled = useStore((s) => s.settings.tagsEnabled ?? false);
-  const grouping = useStore((s) => s.settings.groupingEnabled);
   const lang = useStore((s) => s.settings.language);
-  const reorderTasks = useStore((s) => s.reorderTasks);
   const reorderProjectSections = useStore((s) => s.reorderProjectSections);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const { focusedTaskId } = useUiContext();
@@ -164,33 +162,6 @@ export function TaskList({ tagFilter, searchKeywords = [], mustOnly = false, pen
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
-  if (!grouping) {
-    function onDragEnd(e: DragEndEvent) {
-      const { active, over } = e;
-      if (!over || active.id === over.id) return;
-      const ids = todoTasks.map((t) => t.id);
-      const oldIdx = ids.indexOf(String(active.id));
-      const newIdx = ids.indexOf(String(over.id));
-      if (oldIdx === -1 || newIdx === -1) return;
-      reorderTasks(arrayMove(ids, oldIdx, newIdx));
-    }
-    return (
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={todoTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-          <div className="space-y-0.5">
-            {displayTasks.length === 0 && (
-              <div className="text-center text-subink text-[12px] py-8">{t(lang, "noTasks")}</div>
-            )}
-            {displayTasks.map((t) => (
-              <TaskItem key={t.id} task={t} />
-            ))}
-          </div>
-        </SortableContext>
-      </DndContext>
-    );
-  }
-
-  // grouping ON
   const sectionsMap = new Map<string, Task[]>();
   const sectionOrder: string[] = [];
   for (const t of displayTasks) {
