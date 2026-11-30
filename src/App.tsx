@@ -21,6 +21,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { CloseConfirmModal } from "./components/CloseConfirmModal";
 import { checkForUpdate, installUpdate, UpdateInfo } from "./utils/updater";
 import { isMustTask, todayIso } from "./utils/project";
+import { matchesListFlags } from "./utils/listFilter";
 import { DailyResultModal } from "./components/DailyResultModal";
 import { computeDailyResult } from "./utils/result";
 
@@ -73,6 +74,10 @@ function AppInner() {
     searchMode,
     searchQuery,
     setSearchMode,
+    mustOnly,
+    pendingOnly,
+    setMustOnly,
+    setPendingOnly,
   } = useUiContext();
 
   const [timerActive, setTimerActive] = useState(false);
@@ -185,6 +190,9 @@ function AppInner() {
         return searchKeywords.every((kw) => text.includes(kw) || tagText.includes(kw));
       });
     }
+    if (mustOnly || pendingOnly) {
+      dfs = dfs.filter((task) => matchesListFlags(task, { mustOnly, pendingOnly }));
+    }
     if (!grouping) return dfs;
     // グルーピング ON 時は ProjectSection の表示順に合わせる
     const NONE_KEY = "__none__";
@@ -196,7 +204,7 @@ function AppInner() {
       sectionsMap.get(key)!.push(t);
     }
     return sectionOrder.flatMap((k) => sectionsMap.get(k)!);
-  }, [tasks, grouping, searchKeywords, tagsEnabled, tags]);
+  }, [tasks, grouping, searchKeywords, tagsEnabled, tags, mustOnly, pendingOnly]);
 
   useEffect(() => {
     init();
@@ -774,8 +782,8 @@ function AppInner() {
       <div className="flex-1 flex min-h-0">
       <div className="w-[480px] shrink-0 flex flex-col min-h-0">
       <TaskInput />
-      <div className="px-3 py-2 flex items-center justify-between text-[11px] text-subink">
-        <div className="flex items-center gap-3">
+      <div className="px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-[11px] text-subink">
+        <div className="flex items-center gap-3 flex-wrap">
           <button
             onClick={() => updateSettings({ groupingEnabled: !grouping })}
             className="flex items-center gap-1.5 cursor-pointer select-none"
@@ -786,6 +794,28 @@ function AppInner() {
                 : "border-black/30 dark:border-white/30"
             }`} />
             {t(lang, "grouping")}
+          </button>
+          <button
+            onClick={() => setMustOnly(!mustOnly)}
+            className="flex items-center gap-1.5 cursor-pointer select-none"
+          >
+            <span className={`w-3.5 h-3.5 rounded-[2px] border transition-all flex-shrink-0 ${
+              mustOnly
+                ? "bg-[#1C1C1E] border-[#1C1C1E] dark:bg-[#E0E0E0] dark:border-[#E0E0E0]"
+                : "border-black/30 dark:border-white/30"
+            }`} />
+            {t(lang, "mustFilter")}
+          </button>
+          <button
+            onClick={() => setPendingOnly(!pendingOnly)}
+            className="flex items-center gap-1.5 cursor-pointer select-none"
+          >
+            <span className={`w-3.5 h-3.5 rounded-[2px] border transition-all flex-shrink-0 ${
+              pendingOnly
+                ? "bg-[#1C1C1E] border-[#1C1C1E] dark:bg-[#E0E0E0] dark:border-[#E0E0E0]"
+                : "border-black/30 dark:border-white/30"
+            }`} />
+            {t(lang, "pendingFilter")}
           </button>
           {tagsEnabled && tags.length > 0 && (
             <button
@@ -852,6 +882,8 @@ function AppInner() {
         <TaskList
           tagFilter={tagFilterEnabled && tagFilterIds.size > 0 ? tagFilterIds : undefined}
           searchKeywords={searchKeywords}
+          mustOnly={mustOnly}
+          pendingOnly={pendingOnly}
         />
         {!focusedTaskId && <CompletedSection />}
       </main>
