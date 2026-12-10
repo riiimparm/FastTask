@@ -3,6 +3,7 @@ import { useStore } from "../store";
 import { playKeystroke } from "../utils/sound";
 import { useUiContext } from "../context/UiContext";
 import { parseProjectFromInput } from "../utils/project";
+import { matchesListFilter } from "../utils/listFilter";
 import { parseDateFromText, formatDateShort, dateToIso, isWithinDueWindow } from "../utils/parseDate";
 import { buildDfsOrder } from "../utils/taskTree";
 import { t } from "../i18n";
@@ -33,6 +34,7 @@ export function TaskInput() {
     searchQuery,
     setSearchMode,
     setSearchQuery,
+    listFilter,
   } = useUiContext();
 
   // mainInputRefとinputRefを同期
@@ -201,23 +203,21 @@ export function TaskInput() {
     if (e.key === "ArrowDown" && projectCandidates.length === 0) {
       e.preventDefault();
       const dfsOrdered = buildDfsOrder(tasks.filter((t) => t.status === "todo"));
-      let first;
-      if (searchMode) {
-        const keywords = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        first = dfsOrdered.find((task) => {
-          if (keywords.length === 0) return true;
-          const body = task.projectName && task.title.startsWith(`:${task.projectName} `)
-            ? task.title.slice(task.projectName.length + 2)
-            : task.title;
-          const text = body.toLowerCase();
-          const tagText = tagsEnabled
-            ? task.tags.map((id) => tags.find((t) => t.id === id)?.name ?? "").join(" ").toLowerCase()
-            : "";
-          return keywords.every((kw) => text.includes(kw) || tagText.includes(kw));
-        });
-      } else {
-        first = dfsOrdered[0];
-      }
+      const keywords = searchMode
+        ? searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
+        : [];
+      const first = dfsOrdered.find((task) => {
+        if (!matchesListFilter(task, listFilter)) return false;
+        if (keywords.length === 0) return true;
+        const body = task.projectName && task.title.startsWith(`:${task.projectName} `)
+          ? task.title.slice(task.projectName.length + 2)
+          : task.title;
+        const text = body.toLowerCase();
+        const tagText = tagsEnabled
+          ? task.tags.map((id) => tags.find((t) => t.id === id)?.name ?? "").join(" ").toLowerCase()
+          : "";
+        return keywords.every((kw) => text.includes(kw) || tagText.includes(kw));
+      });
       if (first) {
         inputRef.current?.blur();
         setSelectedTaskId(first.id);

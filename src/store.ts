@@ -11,6 +11,7 @@ import {
   emptyAppData,
 } from "./types";
 import { parseProjectFromInput } from "./utils/project";
+import { withGroupingOn } from "./utils/grouping";
 import { osNotify } from "./utils/notify";
 import { getDescendants } from "./utils/taskTree";
 import { mergeAutoTags } from "./utils/tags";
@@ -150,7 +151,7 @@ export const useStore = create<State>((set, get) => ({
     try {
       const raw = await invoke<AppData | null>("load_data");
       const data: AppData = raw ?? emptyAppData();
-      const settings = { ...defaultSettings, ...(data.settings || {}) };
+      const settings = withGroupingOn({ ...defaultSettings, ...(data.settings || {}) });
       let tasks = data.tasks ?? [];
       const tags = data.tags ?? [];
 
@@ -407,7 +408,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   updateSettings(patch) {
-    const next = { ...get().settings, ...patch };
+    const next = withGroupingOn({ ...get().settings, ...patch });
     set({ settings: next });
     if (patch.theme !== undefined) applyTheme(next.theme);
     if (patch.language !== undefined) document.documentElement.lang = next.language;

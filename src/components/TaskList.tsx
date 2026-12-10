@@ -20,6 +20,7 @@ import { Tag, Task } from "../types";
 import { TaskItem } from "./TaskItem";
 import { t } from "../i18n";
 import { buildDfsOrder, getDescendants } from "../utils/taskTree";
+import { ListFilter, matchesListFilter } from "../utils/listFilter";
 
 const NONE_KEY = "__none__";
 
@@ -104,6 +105,7 @@ function ProjectSection({ projectKey, projectName, tasks, collapsed, onToggle }:
 interface TaskListProps {
   tagFilter?: Set<string>;
   searchKeywords?: string[];
+  listFilter?: ListFilter;
 }
 
 function matchesKeywords(
@@ -124,13 +126,11 @@ function matchesKeywords(
   return keywords.every((kw) => text.includes(kw) || tagText.includes(kw));
 }
 
-export function TaskList({ tagFilter, searchKeywords = [] }: TaskListProps) {
+export function TaskList({ tagFilter, searchKeywords = [], listFilter = "none" }: TaskListProps) {
   const tasks = useStore((s) => s.tasks);
   const tags = useStore((s) => s.tags);
   const tagsEnabled = useStore((s) => s.settings.tagsEnabled ?? false);
-  const grouping = useStore((s) => s.settings.groupingEnabled);
   const lang = useStore((s) => s.settings.language);
-  const reorderTasks = useStore((s) => s.reorderTasks);
   const reorderProjectSections = useStore((s) => s.reorderProjectSections);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const { focusedTaskId } = useUiContext();
@@ -140,7 +140,7 @@ export function TaskList({ tagFilter, searchKeywords = [] }: TaskListProps) {
     [tasks],
   );
 
-  // フォーカスモード・タグフィルター・検索フィルターを適用
+  // フォーカスモード・タグ・検索・only 絞り込みを適用
   const displayTasks = useMemo(() => {
     let base = todoTasks;
     if (focusedTaskId) {
@@ -153,38 +153,14 @@ export function TaskList({ tagFilter, searchKeywords = [] }: TaskListProps) {
     if (searchKeywords.length > 0) {
       base = base.filter((t) => matchesKeywords(t, searchKeywords, tags, tagsEnabled));
     }
+    if (listFilter !== "none") {
+      base = base.filter((t) => matchesListFilter(t, listFilter));
+    }
     return base;
-  }, [todoTasks, focusedTaskId, tasks, tagFilter, searchKeywords, tags, tagsEnabled]);
+  }, [todoTasks, focusedTaskId, tasks, tagFilter, searchKeywords, tags, tagsEnabled, listFilter]);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
-  if (!grouping) {
-    function onDragEnd(e: DragEndEvent) {
-      const { active, over } = e;
-      if (!over || active.id === over.id) return;
-      const ids = todoTasks.map((t) => t.id);
-      const oldIdx = ids.indexOf(String(active.id));
-      const newIdx = ids.indexOf(String(over.id));
-      if (oldIdx === -1 || newIdx === -1) return;
-      reorderTasks(arrayMove(ids, oldIdx, newIdx));
-    }
-    return (
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={todoTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-          <div className="space-y-0.5">
-            {displayTasks.length === 0 && (
-              <div className="text-center text-subink text-[12px] py-8">{t(lang, "noTasks")}</div>
-            )}
-            {displayTasks.map((t) => (
-              <TaskItem key={t.id} task={t} />
-            ))}
-          </div>
-        </SortableContext>
-      </DndContext>
-    );
-  }
-
-  // grouping ON
   const sectionsMap = new Map<string, Task[]>();
   const sectionOrder: string[] = [];
   for (const t of displayTasks) {
