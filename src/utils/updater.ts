@@ -1,5 +1,15 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import {
+  canonicalVersion,
+  isNewerVersion,
+  updateInfoFromRelease,
+  type RemoteReleaseLabel,
+} from "./updateVersion";
+
+const LATEST_RELEASE_API =
+  "https://api.github.com/repos/riiimparm/FastTask/releases/latest";
 
 export interface UpdateInfo {
   version: string;
@@ -8,18 +18,38 @@ export interface UpdateInfo {
 
 let pendingUpdate: Update | null = null;
 
+async function fetchLatestRelease(): Promise<RemoteReleaseLabel> {
+  const res = await fetch(LATEST_RELEASE_API, {
+    headers: { Accept: "application/vnd.github+json" },
+  });
+  if (!res.ok) throw new Error(`release lookup failed: ${res.status}`);
+  return (await res.json()) as RemoteReleaseLabel;
+}
+
 export async function checkForUpdate(): Promise<UpdateInfo | null> {
+  let plugin: Update | null = null;
   try {
-    const update = await check();
-    if (!update) {
-      pendingUpdate = null;
-      return null;
-    }
-    pendingUpdate = update;
+    plugin = await check();
+  } catch {
+    plugin = null;
+  }
+
+  // 署名付きパッケージを入れられるときはそれを使う。
+  if (plugin && isNewerVersion(plugin.version, plugin.currentVersion)) {
+    pendingUpdate = plugin;
+    const version = canonicalVersion(plugin.version) ?? plugin.version;
     return {
-      version: update.version,
-      releaseUrl: `https://github.com/riiimparm/FastTask/releases/tag/v${update.version}`,
+      version,
+      releaseUrl: `https://github.com/riiimparm/FastTask/releases/tag/v${version}`,
     };
+  }
+
+  // プラグインが null や例外でも、公開リリースのタグ／表示名が新しければ案内する。
+  // 失敗を「最新版」と見せない。
+  pendingUpdate = null;
+  try {
+    const current = plugin?.currentVersion || (await getVersion());
+    return updateInfoFromRelease(current, await fetchLatestRelease());
   } catch {
     return null;
   }

@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       release-id: ${{ steps.create-release.outputs.result }}
+      tag-name: ${{ steps.create-release.outputs.tag_name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -77,12 +78,15 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               tag_name: tagName,
-              name: `FastTask ${tagName}`,
+              // 表示名をタグのままにする。先頭が v でない「FastTask v1.5.1」は
+              // 版比較でメジャーが数値にならず、更新なしになる。
+              name: tagName,
               body,
               draft: true,
               prerelease: false,
             });
 
+            core.setOutput('tag_name', tagName);
             return release.id;
 
   build:
@@ -125,4 +129,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.create-release.outputs.release-id }}
+          # tagName が無いと latest.json の URL が releases/latest/download/ になり、
+          # アップデータ用アセットの無い過去リリースが latest になると取得に失敗する。
+          tagName: ${{ needs.create-release.outputs.tag-name }}
+          releaseDraft: true
           args: ${{ matrix.args }}
